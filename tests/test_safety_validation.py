@@ -23,3 +23,27 @@ def test_candidates_are_not_qualified_without_measured_costs():
     assert all("out_of_sample_accuracy" in row for row in candidates)
     assert all("walk_forward_min_accuracy" in row for row in candidates)
     assert all("Missing measured spread" in row["qualification_reason"] for row in candidates)
+
+def test_execution_authorization_fails_closed_and_bridge_poll_is_locked():
+    from fastapi import HTTPException
+    from app.main import AuthorizationRequest, authorize, bridge_next_route, runtime
+
+    runtime["authorized"] = False
+    runtime["emergency_stop"] = True
+    assert bridge_next_route("test-ea") == {"status": "LOCKED"}
+
+    request = AuthorizationRequest(
+        confirm_demo_or_live_account=True,
+        risk_percent=0.25,
+        daily_loss_percent=2,
+        max_spread_points=50,
+        stop_loss_points=300,
+        take_profit_points=300,
+        max_positions_per_symbol=1,
+    )
+    try:
+        authorize(request)
+    except HTTPException as exc:
+        assert exc.status_code == 423
+    else:
+        raise AssertionError("Trading authorization must remain locked")
