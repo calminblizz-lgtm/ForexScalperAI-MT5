@@ -60,13 +60,16 @@ bool ExecuteCommand(string cmd) {
    double risk=StringToDouble(Field(cmd,"risk_percent"));
    int sl_points=(int)StringToInteger(Field(cmd,"sl_points"));
    int tp_points=(int)StringToInteger(Field(cmd,"tp_points"));
+   double max_spread=StringToDouble(Field(cmd,"max_spread_points"));
+   double daily_limit=StringToDouble(Field(cmd,"daily_loss_percent"));
+   int max_positions=(int)StringToInteger(Field(cmd,"max_positions_per_symbol"));
    if(id=="" || symbol=="" || (side!="BUY" && side!="SELL") || sl_points<=0 || tp_points<=0 || risk<=0 || risk>MaxRiskPercent) return false;
    if(!TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) || !MQLInfoInteger(MQL_TRADE_ALLOWED)) return false;
    if(!SymbolSelect(symbol,true)) return false;
    MqlTick tick; if(!SymbolInfoTick(symbol,tick)) return false;
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT), tick_size=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
    double tick_value=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_VALUE);
-   double equity=AccountInfoDouble(ACCOUNT_EQUITY);
+   double equity=AccountInfoDouble(ACCOUNT_EQUITY);\n   if(max_spread<=0 || (tick.ask-tick.bid)/point>max_spread) return false;
    if(point<=0 || tick_size<=0 || tick_value<=0 || equity<=0) return false;
    double risk_cash=equity*risk/100.0;
    double loss_per_lot=(sl_points*point/tick_size)*tick_value;
