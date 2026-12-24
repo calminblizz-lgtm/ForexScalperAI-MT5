@@ -1,7 +1,7 @@
 name: Python checks
 on:
   push:
-    branches: [main]
+    branches: [main, feature/native-android-app, feature/safety-validation]
   pull_request:
     branches: [main]
 jobs:
