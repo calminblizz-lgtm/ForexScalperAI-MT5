@@ -21,7 +21,8 @@ def test_candidates_are_not_qualified_without_measured_costs():
     assert all(row["status"] != "ELIGIBLE" for row in candidates)
     assert all(row["costs_validated"] is False for row in candidates)
     assert all("out_of_sample_accuracy" in row for row in candidates)
-    assert all("holdout_min_fold_accuracy" in row for row in candidates)\n    assert all(row["walk_forward_validated"] is False for row in candidates)
+    assert all("holdout_min_fold_accuracy" in row for row in candidates)
+    assert all(row["walk_forward_validated"] is False for row in candidates)
     assert all("Missing measured spread" in row["qualification_reason"] for row in candidates)
 
 def test_execution_authorization_fails_closed_and_bridge_poll_is_locked():
