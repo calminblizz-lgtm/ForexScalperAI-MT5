@@ -83,7 +83,7 @@ def research(req:HistoryRequest):
         found=discover(bars,req.symbol,req.timeframe)
         for row in found: save_strategy(row)
         audit("research_complete",json.dumps({"symbol":req.symbol,"timeframe":req.timeframe,"bars":len(bars),"strategies":len(found)}))
-        return {"symbol":req.symbol,"timeframe":req.timeframe,"bars":len(bars),"unseen_split":False,"activation_accuracy":settings.activation_accuracy,"strategies_found":len(found),"eligible":sum(x["status"]=="ELIGIBLE" for x in found),"strategies":found}
+        return {"symbol":req.symbol,"timeframe":req.timeframe,"bars":len(bars),"unseen_split":True,"split_method":"chronological 70/30; candidate thresholds fitted on first 70% only","cost_validation_available":False,"activation_accuracy":settings.activation_accuracy,"strategies_found":len(found),"eligible":sum(x["status"]=="ELIGIBLE" for x in found),"strategies":found}
     except Exception as e: raise HTTPException(400,str(e))
 @app.get("/api/strategies")
 def strategies(): return get_strategies()
