@@ -7,7 +7,7 @@ from .mt5 import MT5Adapter
 from .research import discover
 import json, asyncio
 from .execution import execution_loop
-from .bridge import init_bridge, heartbeat as bridge_heartbeat, status as bridge_status, save_bars, load_bars, next_command, acknowledge
+from .bridge import init_bridge, heartbeat as bridge_heartbeat, status as bridge_status, save_bars, load_bars, next_command, acknowledge, cancel_pending_commands
 from .bridge_execution import bridge_signal_loop
 import pandas as pd
 
