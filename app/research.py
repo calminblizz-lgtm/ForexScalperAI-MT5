@@ -42,14 +42,14 @@ def features(raw: pd.DataFrame) -> pd.DataFrame:
 def _metrics(values):
     values=np.asarray(values,dtype=float)
     values=values[np.isfinite(values)]
-    if not len(values): return 0.0,0.0,0.0,0
+    if not len(values): return 0.0,0.0,0.0,0.0,0
     wins=int((values>0).sum())
     gains=float(values[values>0].sum())
     losses=float(-values[values<0].sum())
     pf=gains/losses if losses>0 else (999.0 if gains>0 else 0.0)
     equity=np.cumsum(values)
     dd=float(np.max(np.maximum.accumulate(equity)-equity)) if len(equity) else 0.0
-    return wins/len(values),pf,float(values.mean()),len(values)
+    return wins/len(values),pf,float(values.mean()),dd,len(values)
 
 def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
     if len(raw)<300:
@@ -74,13 +74,13 @@ def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
                     n=int(valid.sum())
                     if n<settings.min_historical_trades: continue
                     train_returns=forward.iloc[:split].to_numpy()[valid]*sign
-                    train_acc,pf,expectancy,train_n=_metrics(train_returns)
+                    train_acc,pf,expectancy,train_dd,train_n=_metrics(train_returns)
                     # Evaluate the frozen rule on the untouched final 30%.
                     hold=d.iloc[split:][feature]
                     hold_mask=(hold>threshold) if op==">" else (hold<=threshold)
                     hold_returns=forward.iloc[split:].to_numpy()*sign
                     hvalid=hold_mask.to_numpy() & (labels[split:]!=0) & np.isfinite(hold_returns)
-                    oos_acc,oos_pf,oos_exp,oos_n=_metrics(hold_returns[hvalid])
+                    oos_acc,oos_pf,oos_exp,oos_dd,oos_n=_metrics(hold_returns[hvalid])
                     # Three chronological slices of the holdout; report the weakest fold.
                     fold_acc=[]
                     idx=np.arange(len(hold))
@@ -102,10 +102,10 @@ def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
                       "feature":feature,"operator":op,"threshold":float(threshold),
                       "historical_accuracy":round(float(train_acc),4),"historical_trades":train_n,
                       "profit_factor":round(float(pf),4),"expectancy":round(expectancy,8),
-                      "max_drawdown":round(_metrics(train_returns)[1]*0.0 + 0.0,8),
+                      "max_drawdown":round(float(train_dd),8),
                       "out_of_sample_accuracy":round(float(oos_acc),4),
                       "out_of_sample_trades":oos_n,"out_of_sample_profit_factor":round(float(oos_pf),4),
-                      "out_of_sample_expectancy":round(float(oos_exp),8),
+                      "out_of_sample_expectancy":round(float(oos_exp),8),\n                      "out_of_sample_max_drawdown":round(float(oos_dd),8),
                       "walk_forward_min_accuracy":round(float(wf_min),4),
                       "costs_validated":False,"status":status,
                       "qualification_reason":"Missing measured spread, commission, swap and slippage data; gross results cannot qualify.",
