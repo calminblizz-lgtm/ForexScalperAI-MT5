@@ -7,18 +7,25 @@ from .mt5 import MT5Adapter
 from .research import discover
 import json, asyncio
 from .execution import execution_loop
+from .bridge import init_bridge, heartbeat as bridge_heartbeat, status as bridge_status, save_bars, load_bars, next_command, acknowledge
+from .bridge_execution import bridge_signal_loop
+import pandas as pd
 
 app=FastAPI(title="ForexScalperAI-MT5",version="0.1.0")
 mt5=MT5Adapter()
 runtime={"emergency_stop":False,"authorized":False,"last_error":None}
 init_db()
+init_bridge()
 _worker_task=None
+_bridge_worker_task=None
 
 @app.on_event("startup")
 async def start_execution_worker():
-    global _worker_task
+    global _worker_task, _bridge_worker_task
     if _worker_task is None:
         _worker_task=asyncio.create_task(execution_loop(mt5,runtime))
+    if _bridge_worker_task is None:
+        _bridge_worker_task=asyncio.create_task(bridge_signal_loop(runtime))
 
 class HistoryRequest(BaseModel):
     symbol:str=Field(min_length=1)
@@ -59,7 +66,7 @@ def connect():
     try:return mt5.connect()
     except Exception as e: raise HTTPException(503,str(e))
 @app.get("/api/mt5/status")
-def mt5_status(): return mt5.status()
+def mt5_status(): return {"native_python_connector":mt5.status(),"winlator_eas":bridge_status()}
 @app.get("/api/mt5/symbols")
 def symbols():
     try:return {"symbols":mt5.symbols()}
@@ -67,7 +74,12 @@ def symbols():
 @app.post("/api/research/discover")
 def research(req:HistoryRequest):
     try:
-        bars=mt5.history(req.symbol,req.timeframe,req.bars)
+        connected_eas=[x for x in bridge_status() if x["connected"]]
+        if connected_eas:
+            bars=pd.DataFrame(load_bars(connected_eas[0]["ea_id"],req.symbol,req.timeframe))
+        else:
+            bars=mt5.history(req.symbol,req.timeframe,req.bars)
+        if len(bars)<100: raise RuntimeError("No uploaded MT5 history for this exact symbol/timeframe. Attach the bridge EA and wait for history upload.")
         found=discover(bars,req.symbol,req.timeframe)
         for row in found: save_strategy(row)
         audit("research_complete",json.dumps({"symbol":req.symbol,"timeframe":req.timeframe,"bars":len(bars),"strategies":len(found)}))
@@ -82,21 +94,49 @@ def get_settings():
 def update_settings(): return {"detail":"Settings are managed in .env and the authorization panel in this initial build."}
 @app.get("/api/trading/status")
 def trading_status(): return {"authorized":runtime["authorized"],"emergency_stop":runtime["emergency_stop"],"mode":"automatic background execution worker; requires explicit authorization"}
+@app.post("/api/bridge/heartbeat")
+def bridge_heartbeat_route(ea_id:str, payload:dict):
+    bridge_heartbeat(ea_id,payload)
+    return {"ok":True,"ea_id":ea_id}
+@app.post("/api/bridge/history")
+def bridge_history_route(ea_id:str,symbol:str,timeframe:str,payload:dict):
+    tf=timeframe.replace("PERIOD_","")
+    save_bars(ea_id,symbol,tf,payload.get("bars",[]))
+    return {"ok":True,"bars":len(payload.get("bars",[])),"timeframe":tf}
+@app.get("/api/bridge/next")
+def bridge_next_route(ea_id:str):
+    return next_command(ea_id) or {"status":"NONE"}
+@app.post("/api/bridge/ack")
+def bridge_ack_route(ea_id:str,command_id:str,payload:dict):
+    acknowledge(command_id,payload)
+    return {"ok":True}
+@app.get("/api/bridge/status")
+def bridge_status_route():
+    return {"eas":bridge_status()}
 @app.post("/api/trading/authorize")
 def authorize(req:AuthorizationRequest):
     if not req.confirm_demo_or_live_account: raise HTTPException(400,"Confirm the MT5 account before authorization")
     try:
         status=mt5.status()
-        if not status["connected"] or not status["account"]: raise HTTPException(409,"MT5 account is not connected")
-        if not status["terminal"].get("trade_allowed",False): raise HTTPException(409,"MT5 terminal does not permit algorithmic trading")
-        if not status["account"].get("trade_allowed",False): raise HTTPException(409,"Broker account does not permit trading")
+        connected_eas=[x for x in bridge_status() if x["connected"]]
+        if connected_eas:
+            account=connected_eas[0]["terminal"]
+            if not account.get("terminal_connected") or not account.get("trade_allowed"):
+                raise HTTPException(409,"Winlator MT5 terminal is disconnected or Algo Trading is disabled")
+            if not account.get("login") or not account.get("server"):
+                raise HTTPException(409,"EA has not reported a valid MT5 account")
+        else:
+            account=status.get("account")
+            if not status["connected"] or not account: raise HTTPException(409,"Neither native MT5 nor Winlator EA bridge is connected")
+            if not status["terminal"].get("trade_allowed",False) or not account.get("trade_allowed",False):
+                raise HTTPException(409,"MT5 terminal/account does not permit algorithmic trading")
         if req.risk_percent>1: raise HTTPException(400,"Risk per trade cannot exceed 1% in this build")
         runtime["risk_percent"]=req.risk_percent;runtime["daily_loss_percent"]=req.daily_loss_percent
         runtime["max_spread_points"]=req.max_spread_points;runtime["sl_points"]=req.stop_loss_points;runtime["tp_points"]=req.take_profit_points
         runtime["max_positions_per_symbol"]=req.max_positions_per_symbol
         runtime["authorized"]=True;runtime["emergency_stop"]=False
-        audit("execution_authorized",json.dumps({"login":status["account"].get("login"),"server":status["account"].get("server"),"risk_percent":req.risk_percent}))
-        return {"authorized":True,"message":"Automatic execution is armed. Eligible strategies will be evaluated by the background worker; all broker and risk interlocks remain active. Demo-account verification is still required before production use."}
+        audit("execution_authorized",json.dumps({"login":account.get("login"),"server":account.get("server"),"risk_percent":req.risk_percent}))
+        return {"authorized":True,"message":"Automatic execution armed. The Winlator EA bridge will receive qualifying strategy commands when connected; use demo first."}
     except HTTPException: raise
     except Exception as e: raise HTTPException(409,str(e))
 @app.post("/api/trading/emergency-stop")
