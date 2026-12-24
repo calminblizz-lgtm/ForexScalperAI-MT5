@@ -91,10 +91,10 @@ def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
                             fold_acc.append(0.0)
                         else:
                             fold_acc.append(_metrics(hold_returns[fold][fv])[0])
-                    wf_min=min(fold_acc) if fold_acc else 0.0
+                    holdout_min=min(fold_acc) if fold_acc else 0.0
                     rule={"feature":feature,"operator":op,"threshold":float(threshold)}
                     sid=hashlib.sha1(json.dumps([symbol,timeframe,direction,rule],sort_keys=True).encode()).hexdigest()[:16]
-                    passes=oos_n>=30 and oos_acc>=settings.activation_accuracy and wf_min>=settings.activation_accuracy
+                    passes=oos_n>=30 and oos_acc>=settings.activation_accuracy and holdout_min>=settings.activation_accuracy
                     # No cost fields exist in the current MT5 history contract. Never qualify on gross returns.
                     status="AWAITING_COST_VALIDATION" if passes else "TESTING"
                     candidates.append({
@@ -107,11 +107,11 @@ def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
                       "out_of_sample_trades":oos_n,"out_of_sample_profit_factor":round(float(oos_pf),4),
                       "out_of_sample_expectancy":round(float(oos_exp),8),
                       "out_of_sample_max_drawdown":round(float(oos_dd),8),
-                      "walk_forward_min_accuracy":round(float(wf_min),4),
+                      "holdout_min_fold_accuracy":round(float(holdout_min),4),\n                      "walk_forward_validated":False,
                       "costs_validated":False,"status":status,
                       "qualification_reason":"Missing measured spread, commission, swap and slippage data; gross results cannot qualify.",
                       "rule_json":json.dumps(rule)
                     })
-    candidates.sort(key=lambda x:(x["out_of_sample_accuracy"],x["walk_forward_min_accuracy"],
+    candidates.sort(key=lambda x:(x["out_of_sample_accuracy"],x["holdout_min_fold_accuracy"],
                                   x["out_of_sample_profit_factor"],x["out_of_sample_trades"]),reverse=True)
     return candidates[:100]
