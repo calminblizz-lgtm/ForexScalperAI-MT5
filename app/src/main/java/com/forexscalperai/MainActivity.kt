@@ -172,7 +172,7 @@ private fun ForexApp() {
                     } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Authorize automatic execution") }
                     Button(onClick = { runTask {
                         val result = withContext(Dispatchers.IO) { request(baseUrl, "/api/trading/emergency-stop", "POST", JSONObject()) }
-                        trading = result.toString(2)
+                        trading = pretty(result)
                         message = "Emergency stop requested"
                     } }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB83A46)), modifier = Modifier.fillMaxWidth()) { Text("EMERGENCY STOP") }
                     InfoText(trading)
@@ -183,7 +183,6 @@ private fun ForexApp() {
     }
 }
 
-@Composable
 private fun pretty(value: Any): String = when (value) { is JSONObject -> value.toString(2); is JSONArray -> value.toString(2); else -> value.toString() }
 
 @Composable
