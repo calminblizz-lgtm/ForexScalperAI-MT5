@@ -169,7 +169,7 @@ private fun ForexApp() {
                         }
                         trading = pretty(result)
                         message = "Authorization request accepted by backend"
-                    } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Authorize automatic execution") }
+                    } }, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Execution locked — safety validation pending") }
                     Button(onClick = { runTask {
                         val result = withContext(Dispatchers.IO) { request(baseUrl, "/api/trading/emergency-stop", "POST", JSONObject()) }
                         trading = pretty(result)
