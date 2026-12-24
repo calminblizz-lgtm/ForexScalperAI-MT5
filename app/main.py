@@ -121,7 +121,7 @@ def authorize(req:AuthorizationRequest):
         connected_eas=[x for x in bridge_status() if x["connected"]]
         if connected_eas:
             account=connected_eas[0]["terminal"]
-            if not account.get("terminal_connected") or not account.get("trade_allowed"):
+            if not account.get("terminal_connected") or not account.get("trade_allowed") or not account.get("account_trade_allowed"):
                 raise HTTPException(409,"Winlator MT5 terminal is disconnected or Algo Trading is disabled")
             if not account.get("login") or not account.get("server"):
                 raise HTTPException(409,"EA has not reported a valid MT5 account")
