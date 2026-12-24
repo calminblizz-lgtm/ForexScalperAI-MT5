@@ -51,11 +51,13 @@ def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
                     if n<settings.min_historical_trades: continue
                     wins=int(((pd.Series(y,index=d.index)==sign)&valid).sum())
                     accuracy=wins/n
-                    pnl=np.where(valid, np.where(pd.Series(y,index=d.index).to_numpy()==sign,1.0,-1.0),np.nan)
-                    vals=pd.Series(pnl).dropna()
+                    # Directional hit rate is counted separately from actual next-bar return.
+                    forward_return=(d.close.shift(-1)/d.close-1).to_numpy()
+                    directional_return=forward_return*sign
+                    vals=pd.Series(np.where(valid.to_numpy(),directional_return,np.nan)).dropna()
                     gains=float(vals[vals>0].sum()); losses=float(-vals[vals<0].sum())
-                    pf=(gains/losses) if losses else 999.0
-                    expectancy=float(vals.mean())
+                    pf=(gains/losses) if losses>0 else (999.0 if gains>0 else 0.0)
+                    expectancy=float(vals.mean()) if len(vals) else 0.0
                     equity=vals.cumsum()
                     dd=float((equity.cummax()-equity).max()) if len(equity) else 0.0
                     rule={"feature":feature,"operator":op,"threshold":float(threshold)}
