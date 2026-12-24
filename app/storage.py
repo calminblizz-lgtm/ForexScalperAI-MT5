@@ -18,16 +18,34 @@ def init_db():
           historical_trades INTEGER NOT NULL, profit_factor REAL NOT NULL,
           expectancy REAL NOT NULL, max_drawdown REAL NOT NULL,
           status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          rule_json TEXT NOT NULL
+          rule_json TEXT NOT NULL,
+          out_of_sample_accuracy REAL NOT NULL DEFAULT 0,
+          out_of_sample_trades INTEGER NOT NULL DEFAULT 0,
+          out_of_sample_profit_factor REAL NOT NULL DEFAULT 0,
+          out_of_sample_expectancy REAL NOT NULL DEFAULT 0,
+          walk_forward_min_accuracy REAL NOT NULL DEFAULT 0,
+          costs_validated INTEGER NOT NULL DEFAULT 0,
+          qualification_reason TEXT NOT NULL DEFAULT 'Not validated'
         );
         CREATE TABLE IF NOT EXISTS audit (
           id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL,
           detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
-        CREATE TABLE IF NOT EXISTS runtime (
-          key TEXT PRIMARY KEY, value TEXT NOT NULL
-        );
+        CREATE TABLE IF NOT EXISTS runtime (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
+        existing={r["name"] for r in db.execute("PRAGMA table_info(strategies)")}
+        migrations={
+          "out_of_sample_accuracy":"REAL NOT NULL DEFAULT 0",
+          "out_of_sample_trades":"INTEGER NOT NULL DEFAULT 0",
+          "out_of_sample_profit_factor":"REAL NOT NULL DEFAULT 0",
+          "out_of_sample_expectancy":"REAL NOT NULL DEFAULT 0",
+          "walk_forward_min_accuracy":"REAL NOT NULL DEFAULT 0",
+          "costs_validated":"INTEGER NOT NULL DEFAULT 0",
+          "qualification_reason":"TEXT NOT NULL DEFAULT 'Not validated'"
+        }
+        for name,definition in migrations.items():
+            if name not in existing:
+                db.execute(f"ALTER TABLE strategies ADD COLUMN {name} {definition}")
 
 def audit(event: str, detail: str):
     with db_connect() as db:
@@ -37,11 +55,15 @@ def save_strategy(row: dict):
     with db_connect() as db:
         db.execute("""INSERT OR REPLACE INTO strategies
         (id,symbol,timeframe,direction,feature,operator,threshold,historical_accuracy,
-         historical_trades,profit_factor,expectancy,max_drawdown,status,rule_json)
+         historical_trades,profit_factor,expectancy,max_drawdown,status,rule_json,
+         out_of_sample_accuracy,out_of_sample_trades,out_of_sample_profit_factor,
+         out_of_sample_expectancy,walk_forward_min_accuracy,costs_validated,qualification_reason)
         VALUES (:id,:symbol,:timeframe,:direction,:feature,:operator,:threshold,
-         :historical_accuracy,:historical_trades,:profit_factor,:expectancy,
-         :max_drawdown,:status,:rule_json)""", row)
+         :historical_accuracy,:historical_trades,:profit_factor,:expectancy,:max_drawdown,
+         :status,:rule_json,:out_of_sample_accuracy,:out_of_sample_trades,
+         :out_of_sample_profit_factor,:out_of_sample_expectancy,:walk_forward_min_accuracy,
+         :costs_validated,:qualification_reason)""", {**row,"costs_validated":int(row.get("costs_validated",False))})
 
 def get_strategies():
     with db_connect() as db:
-        return [dict(r) for r in db.execute("SELECT * FROM strategies ORDER BY historical_accuracy DESC")]
+        return [dict(r) for r in db.execute("SELECT * FROM strategies ORDER BY out_of_sample_accuracy DESC")]
