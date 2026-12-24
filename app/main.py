@@ -5,12 +5,20 @@ from .config import settings
 from .storage import init_db, audit, save_strategy, get_strategies
 from .mt5 import MT5Adapter
 from .research import discover
-import json
+import json, asyncio
+from .execution import execution_loop
 
 app=FastAPI(title="ForexScalperAI-MT5",version="0.1.0")
 mt5=MT5Adapter()
 runtime={"emergency_stop":False,"authorized":False,"last_error":None}
 init_db()
+_worker_task=None
+
+@app.on_event("startup")
+async def start_execution_worker():
+    global _worker_task
+    if _worker_task is None:
+        _worker_task=asyncio.create_task(execution_loop(mt5,runtime))
 
 class HistoryRequest(BaseModel):
     symbol:str=Field(min_length=1)
@@ -72,7 +80,7 @@ def get_settings():
 @app.put("/api/settings")
 def update_settings(): return {"detail":"Settings are managed in .env and the authorization panel in this initial build."}
 @app.get("/api/trading/status")
-def trading_status(): return {"authorized":runtime["authorized"],"emergency_stop":runtime["emergency_stop"],"mode":"automatic when authorized; order worker is not yet enabled"}
+def trading_status(): return {"authorized":runtime["authorized"],"emergency_stop":runtime["emergency_stop"],"mode":"automatic background execution worker; requires explicit authorization"}
 @app.post("/api/trading/authorize")
 def authorize(req:AuthorizationRequest):
     if not req.confirm_demo_or_live_account: raise HTTPException(400,"Confirm the MT5 account before authorization")
@@ -84,9 +92,10 @@ def authorize(req:AuthorizationRequest):
         if req.risk_percent>1: raise HTTPException(400,"Risk per trade cannot exceed 1% in this build")
         runtime["risk_percent"]=req.risk_percent;runtime["daily_loss_percent"]=req.daily_loss_percent
         runtime["max_spread_points"]=req.max_spread_points;runtime["sl_points"]=req.stop_loss_points;runtime["tp_points"]=req.take_profit_points
+        runtime["max_positions_per_symbol"]=1
         runtime["authorized"]=True;runtime["emergency_stop"]=False
         audit("execution_authorized",json.dumps({"login":status["account"].get("login"),"server":status["account"].get("server"),"risk_percent":req.risk_percent}))
-        return {"authorized":True,"message":"Authorization recorded. This starter release does not yet submit automatic orders; execution worker and demo verification are pending."}
+        return {"authorized":True,"message":"Automatic execution is armed. Eligible strategies will be evaluated by the background worker; all broker and risk interlocks remain active. Demo-account verification is still required before production use."}
     except HTTPException: raise
     except Exception as e: raise HTTPException(409,str(e))
 @app.post("/api/trading/emergency-stop")
