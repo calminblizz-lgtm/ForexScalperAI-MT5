@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun request(base: String, path: String, method: String = "GET", body: JSONObject? = null): JSONObject {
+private fun request(base: String, path: String, method: String = "GET", body: JSONObject? = null): Any {
     val url = URL(base.trimEnd('/') + path)
     val conn = (url.openConnection() as HttpURLConnection).apply {
         requestMethod = method
@@ -55,7 +56,7 @@ private fun request(base: String, path: String, method: String = "GET", body: JS
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
         if (code !in 200..299) throw IllegalStateException("HTTP $code: $text")
-        return if (text.isBlank()) JSONObject() else JSONObject(text)
+        return if (text.isBlank()) JSONObject() else JSONTokener(text).nextValue()
     } finally { conn.disconnect() }
 }
 
@@ -93,9 +94,9 @@ private fun ForexApp() {
             val s = request(baseUrl, "/api/strategies")
             Triple(m, t, s)
         }
-        mt5 = result.first.toString(2)
-        trading = result.second.toString(2)
-        strategies = result.third.toString(2)
+        mt5 = pretty(result.first)
+        trading = pretty(result.second)
+        strategies = pretty(result.third)
         message = "Connected to backend API"
     }
     LaunchedEffect(Unit) {
@@ -131,7 +132,7 @@ private fun ForexApp() {
                         val result = withContext(Dispatchers.IO) {
                             request(baseUrl, "/api/research/discover", "POST", JSONObject().put("symbol", symbol.trim()).put("timeframe", timeframe).put("bars", bars.toIntOrNull() ?: 10000))
                         }
-                        research = result.toString(2)
+                        research = pretty(result)
                         refresh()
                     } }, enabled = !busy && symbol.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Load history & discover strategies") }
                     Text(research, color = Muted)
@@ -166,7 +167,7 @@ private fun ForexApp() {
                                     .put("max_spread_points", spread.toDouble()).put("stop_loss_points", sl.toInt())
                                     .put("take_profit_points", tp.toInt()).put("max_positions_per_symbol", maxPos.toInt()))
                         }
-                        trading = result.toString(2)
+                        trading = pretty(result)
                         message = "Authorization request accepted by backend"
                     } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Authorize automatic execution") }
                     Button(onClick = { runTask {
@@ -181,6 +182,9 @@ private fun ForexApp() {
         }
     }
 }
+
+@Composable
+private fun pretty(value: Any): String = when (value) { is JSONObject -> value.toString(2); is JSONArray -> value.toString(2); else -> value.toString() }
 
 @Composable
 private fun InfoCard(title: String, value: String) {
