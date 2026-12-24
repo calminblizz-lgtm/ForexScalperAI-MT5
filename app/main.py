@@ -93,7 +93,7 @@ def get_settings():
 @app.put("/api/settings")
 def update_settings(): return {"detail":"Settings are managed in .env and the authorization panel in this initial build."}
 @app.get("/api/trading/status")
-def trading_status(): return {"authorized":runtime["authorized"],"emergency_stop":runtime["emergency_stop"],"mode":"automatic background execution worker; requires explicit authorization"}
+def trading_status(): return {"authorized":runtime["authorized"],"emergency_stop":runtime["emergency_stop"],"execution_locked":True,"lock_reason":"Demo attestation, measured trading costs, walk-forward evidence and broker reconciliation are not yet complete.","mode":"execution disabled pending safety validation"}
 @app.post("/api/bridge/heartbeat")
 def bridge_heartbeat_route(ea_id:str, payload:dict):
     bridge_heartbeat(ea_id,payload)
