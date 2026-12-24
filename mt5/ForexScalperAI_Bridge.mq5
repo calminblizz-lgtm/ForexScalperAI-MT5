@@ -33,11 +33,11 @@ string Field(string src,string key) {
    return StringSubstr(src,p,e-p);
 }
 bool SendHeartbeat() {
-   string body=StringFormat("{\"login\":%I64d,\"server\":\"%s\",\"balance\":%.2f,\"equity\":%.2f,\"currency\":\"%s\",\"symbol\":\"%s\",\"bid\":%.8f,\"ask\":%.8f,\"point\":%.10f,\"digits\":%d,\"trade_allowed\":%s,\"terminal_connected\":%s}",
+   string body=StringFormat("{\"login\":%I64d,\"server\":\"%s\",\"balance\":%.2f,\"equity\":%.2f,\"currency\":\"%s\",\"symbol\":\"%s\",\"bid\":%.8f,\"ask\":%.8f,\"point\":%.10f,\"digits\":%d,\"trade_allowed\":%s,\"account_trade_allowed\":%s,\"terminal_connected\":%s}",
       AccountInfoInteger(ACCOUNT_LOGIN),JsonEscape(AccountInfoString(ACCOUNT_SERVER)),AccountInfoDouble(ACCOUNT_BALANCE),AccountInfoDouble(ACCOUNT_EQUITY),
       JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)),_Symbol,SymbolInfoDouble(_Symbol,SYMBOL_BID),SymbolInfoDouble(_Symbol,SYMBOL_ASK),
       SymbolInfoDouble(_Symbol,SYMBOL_POINT),(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS),
-      TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)?"true":"false",TerminalInfoInteger(TERMINAL_CONNECTED)?"true":"false");
+      TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)?"true":"false",AccountInfoInteger(ACCOUNT_TRADE_ALLOWED)?"true":"false",TerminalInfoInteger(TERMINAL_CONNECTED)?"true":"false");
    string response;
    return Http("POST","/api/bridge/heartbeat?ea_id="+EA_ID,body,response);
 }
@@ -96,7 +96,11 @@ bool ExecuteCommand(string cmd) {
    MqlTradeRequest req={}; MqlTradeResult res={};
    req.action=TRADE_ACTION_DEAL; req.symbol=symbol; req.volume=volume; req.type=(side=="BUY"?ORDER_TYPE_BUY:ORDER_TYPE_SELL);
    req.price=price; req.sl=sl; req.tp=tp; req.deviation=MaxDeviationPoints; req.magic=MagicNumber;
-   req.comment="ForexScalperAI "+id; req.type_filling=(ENUM_ORDER_TYPE_FILLING)SymbolInfoInteger(symbol,SYMBOL_FILLING_MODE);
+   req.comment="ForexScalperAI "+id;
+   long fill_flags=SymbolInfoInteger(symbol,SYMBOL_FILLING_MODE);
+   if((fill_flags & SYMBOL_FILLING_IOC)==SYMBOL_FILLING_IOC) req.type_filling=ORDER_FILLING_IOC;
+   else if((fill_flags & SYMBOL_FILLING_FOK)==SYMBOL_FILLING_FOK) req.type_filling=ORDER_FILLING_FOK;
+   else req.type_filling=ORDER_FILLING_RETURN;
    bool sent=OrderSend(req,res);
    string ack=StringFormat("{\"id\":\"%s\",\"sent\":%s,\"retcode\":%u,\"order\":%I64u,\"deal\":%I64u,\"volume\":%.4f,\"price\":%.10f,\"comment\":\"%s\"}",
       id,sent?"true":"false",res.retcode,res.order,res.deal,res.volume,res.price,JsonEscape(res.comment));
