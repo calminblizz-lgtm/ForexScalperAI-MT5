@@ -105,6 +105,8 @@ def bridge_history_route(ea_id:str,symbol:str,timeframe:str,payload:dict):
     return {"ok":True,"bars":len(payload.get("bars",[])),"timeframe":tf}
 @app.get("/api/bridge/next")
 def bridge_next_route(ea_id:str):
+    if not runtime["authorized"] or runtime["emergency_stop"]:
+        return {"status":"LOCKED"}
     return next_command(ea_id) or {"status":"NONE"}
 @app.post("/api/bridge/ack")
 def bridge_ack_route(ea_id:str,command_id:str,payload:dict):
@@ -115,6 +117,7 @@ def bridge_status_route():
     return {"eas":bridge_status()}
 @app.post("/api/trading/authorize")
 def authorize(req:AuthorizationRequest):
+    raise HTTPException(423,"Execution authorization is locked pending verified demo-account attestation, end-to-end risk tests, command expiry/idempotency, broker acknowledgement reconciliation, and measured trading-cost validation.")
     if not req.confirm_demo_or_live_account: raise HTTPException(400,"Confirm the MT5 account before authorization")
     try:
         status=mt5.status()
@@ -142,7 +145,8 @@ def authorize(req:AuthorizationRequest):
 @app.post("/api/trading/emergency-stop")
 def emergency_stop():
     runtime["emergency_stop"]=True;runtime["authorized"]=False
-    audit("emergency_stop","Execution disarmed by operator")
+    cancelled=cancel_pending_commands("operator emergency stop")
+    audit("emergency_stop",json.dumps({"message":"Execution disarmed by operator","pending_commands_cancelled":cancelled}))
     return {"emergency_stop":True,"authorized":False}
 @app.post("/api/trading/resume")
 def resume(): raise HTTPException(409,"Re-authorize explicitly after reviewing account and risk settings.")
