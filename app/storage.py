@@ -22,7 +22,8 @@ def init_db():
           out_of_sample_accuracy REAL NOT NULL DEFAULT 0,
           out_of_sample_trades INTEGER NOT NULL DEFAULT 0,
           out_of_sample_profit_factor REAL NOT NULL DEFAULT 0,
-          out_of_sample_expectancy REAL NOT NULL DEFAULT 0,\n          out_of_sample_max_drawdown REAL NOT NULL DEFAULT 0,
+          out_of_sample_expectancy REAL NOT NULL DEFAULT 0,
+          out_of_sample_max_drawdown REAL NOT NULL DEFAULT 0,
           walk_forward_min_accuracy REAL NOT NULL DEFAULT 0,
           costs_validated INTEGER NOT NULL DEFAULT 0,
           qualification_reason TEXT NOT NULL DEFAULT 'Not validated'
@@ -38,7 +39,8 @@ def init_db():
           "out_of_sample_accuracy":"REAL NOT NULL DEFAULT 0",
           "out_of_sample_trades":"INTEGER NOT NULL DEFAULT 0",
           "out_of_sample_profit_factor":"REAL NOT NULL DEFAULT 0",
-          "out_of_sample_expectancy":"REAL NOT NULL DEFAULT 0",\n          "out_of_sample_max_drawdown":"REAL NOT NULL DEFAULT 0",
+          "out_of_sample_expectancy":"REAL NOT NULL DEFAULT 0",
+          "out_of_sample_max_drawdown":"REAL NOT NULL DEFAULT 0",
           "walk_forward_min_accuracy":"REAL NOT NULL DEFAULT 0",
           "costs_validated":"INTEGER NOT NULL DEFAULT 0",
           "qualification_reason":"TEXT NOT NULL DEFAULT 'Not validated'"
@@ -63,7 +65,7 @@ def save_strategy(row: dict):
         VALUES (:id,:symbol,:timeframe,:direction,:feature,:operator,:threshold,
          :historical_accuracy,:historical_trades,:profit_factor,:expectancy,:max_drawdown,
          :status,:rule_json,:out_of_sample_accuracy,:out_of_sample_trades,
-         :out_of_sample_profit_factor,:out_of_sample_expectancy,:walk_forward_min_accuracy,
+         :out_of_sample_profit_factor,:out_of_sample_expectancy,:out_of_sample_max_drawdown,:walk_forward_min_accuracy,
          :costs_validated,:qualification_reason)""", {**row,"costs_validated":int(row.get("costs_validated",False))})
 
 def get_strategies():
