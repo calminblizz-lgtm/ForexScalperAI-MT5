@@ -1,6 +1,6 @@
 # ForexScalperAI-MT5
 
-A Windows desktop-connected Forex/Gold scalping research and execution app for MetaTrader 5.
+A Forex/Gold scalping research and execution app connected to MetaTrader 5, including MT5 running inside Winlator on Android through an Expert Advisor HTTP bridge.
 
 ## Required behavior
 - Discover BUY and SELL rule candidates from genuine MT5 OHLCV history.
@@ -11,6 +11,20 @@ A Windows desktop-connected Forex/Gold scalping research and execution app for M
 - No synthetic candles, fabricated broker data, preselected instruments, timeframes, or strategies.
 
 **Risk:** 80% historical hit rate is not a promise of profit. Accuracy alone does not describe payoff ratio, expectancy, spread, commission, slippage or drawdown. Start with an MT5 demo account and validate thoroughly.
+
+## Run backend on Android (Termux) with MT5 in Winlator
+
+Install Python dependencies in Termux and start the backend on the Android host:
+
+```sh
+pkg update && pkg install python git -y
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8765
+```
+
+Then install and configure the EA using [the Winlator bridge guide](docs/WINLATOR_BRIDGE.md). In MT5, allow WebRequest to the backend URL. Keep the backend reachable only on your trusted device/network.
 
 ## Run on the Windows computer that runs MT5
 Python 3.11+ 64-bit, MetaTrader 5 desktop installed and logged in.
@@ -35,6 +49,11 @@ Open http://127.0.0.1:8765
 ## API
 - GET /api/health
 - GET /api/mt5/status
+- GET /api/bridge/status
+- POST /api/bridge/heartbeat
+- POST /api/bridge/history
+- GET /api/bridge/next
+- POST /api/bridge/ack
 - POST /api/mt5/connect
 - GET /api/mt5/symbols
 - POST /api/research/discover
