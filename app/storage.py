@@ -46,6 +46,8 @@ def init_db():
         for name,definition in migrations.items():
             if name not in existing:
                 db.execute(f"ALTER TABLE strategies ADD COLUMN {name} {definition}")
+        # Old ELIGIBLE rows were selected in-sample and must never survive as tradable.
+        db.execute("UPDATE strategies SET status='LEGACY_UNVALIDATED' WHERE status='ELIGIBLE'")
 
 def audit(event: str, detail: str):
     with db_connect() as db:
