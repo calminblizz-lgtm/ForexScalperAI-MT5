@@ -66,10 +66,18 @@ bool ExecuteCommand(string cmd) {
    if(id=="" || symbol=="" || (side!="BUY" && side!="SELL") || sl_points<=0 || tp_points<=0 || risk<=0 || risk>MaxRiskPercent) return false;
    if(!TerminalInfoInteger(TERMINAL_CONNECTED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) || !MQLInfoInteger(MQL_TRADE_ALLOWED)) return false;
    if(!SymbolSelect(symbol,true)) return false;
+   int open_count=0;
+   for(int p=0;p<PositionsTotal();p++) { ulong ticket=PositionGetTicket(p); if(ticket>0 && PositionGetString(POSITION_SYMBOL)==symbol) open_count++; }
+   if(max_positions>0 && open_count>=max_positions) return false;
+   string daykey="FSAI_DAY_START_"+IntegerToString((int)AccountInfoInteger(ACCOUNT_LOGIN))+"_"+TimeToString(TimeCurrent(),TIME_DATE);
+   if(!GlobalVariableCheck(daykey)) GlobalVariableSet(daykey,AccountInfoDouble(ACCOUNT_EQUITY));
+   double day_start=GlobalVariableGet(daykey);
+   if(daily_limit>0 && AccountInfoDouble(ACCOUNT_EQUITY)<=day_start*(1.0-daily_limit/100.0)) return false;
    MqlTick tick; if(!SymbolInfoTick(symbol,tick)) return false;
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT), tick_size=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
    double tick_value=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_VALUE);
-   double equity=AccountInfoDouble(ACCOUNT_EQUITY);\n   if(max_spread<=0 || (tick.ask-tick.bid)/point>max_spread) return false;
+   double equity=AccountInfoDouble(ACCOUNT_EQUITY);
+   if(point<=0 || max_spread<=0 || (tick.ask-tick.bid)/point>max_spread) return false;
    if(point<=0 || tick_size<=0 || tick_value<=0 || equity<=0) return false;
    double risk_cash=equity*risk/100.0;
    double loss_per_lot=(sl_points*point/tick_size)*tick_value;
