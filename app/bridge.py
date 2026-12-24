@@ -49,3 +49,11 @@ def acknowledge(command_id,payload):
         db.execute("INSERT INTO bridge_acks(command_id,payload,created) VALUES (?,?,?)",(command_id,json.dumps(payload),time.time()))
         db.execute("UPDATE bridge_commands SET status='ACKNOWLEDGED' WHERE id=?",(command_id,))
     audit("ea_order_ack",json.dumps({"command_id":command_id,"ack":payload}))
+
+def cancel_pending_commands(reason="operator emergency stop"):
+    """Cancel commands not yet delivered to the EA. SENT commands require broker reconciliation."""
+    with db_connect() as db:
+        cur=db.execute("UPDATE bridge_commands SET status='CANCELLED' WHERE status='PENDING'")
+        count=cur.rowcount
+    audit("bridge_pending_commands_cancelled",json.dumps({"count":count,"reason":reason}))
+    return count
