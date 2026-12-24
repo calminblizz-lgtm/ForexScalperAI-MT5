@@ -29,7 +29,7 @@ async def bridge_signal_loop(runtime):
                         if not signal: continue
                         command={"id":uuid.uuid4().hex,"symbol":s["symbol"],"direction":s["direction"],
                                  "sl_points":runtime["sl_points"],"tp_points":runtime["tp_points"],
-                                 "risk_percent":runtime["risk_percent"],"strategy_id":s["id"],
+                                 "risk_percent":runtime["risk_percent"],"max_spread_points":runtime["max_spread_points"],"daily_loss_percent":runtime["daily_loss_percent"],"max_positions_per_symbol":runtime["max_positions_per_symbol"],"strategy_id":s["id"],
                                  "historical_accuracy":s["historical_accuracy"],"bar_time":stamp}
                         queue_command(ea_id,command)
                         audit("bridge_command_queued",json.dumps(command))
