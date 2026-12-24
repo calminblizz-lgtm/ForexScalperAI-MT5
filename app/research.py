@@ -107,7 +107,8 @@ def discover(raw: pd.DataFrame, symbol: str, timeframe: str):
                       "out_of_sample_trades":oos_n,"out_of_sample_profit_factor":round(float(oos_pf),4),
                       "out_of_sample_expectancy":round(float(oos_exp),8),
                       "out_of_sample_max_drawdown":round(float(oos_dd),8),
-                      "holdout_min_fold_accuracy":round(float(holdout_min),4),\n                      "walk_forward_validated":False,
+                      "holdout_min_fold_accuracy":round(float(holdout_min),4),
+                      "walk_forward_validated":False,
                       "costs_validated":False,"status":status,
                       "qualification_reason":"Missing measured spread, commission, swap and slippage data; gross results cannot qualify.",
                       "rule_json":json.dumps(rule)
