@@ -24,7 +24,9 @@ def init_db():
           out_of_sample_profit_factor REAL NOT NULL DEFAULT 0,
           out_of_sample_expectancy REAL NOT NULL DEFAULT 0,
           out_of_sample_max_drawdown REAL NOT NULL DEFAULT 0,
-          walk_forward_min_accuracy REAL NOT NULL DEFAULT 0,\n          holdout_min_fold_accuracy REAL NOT NULL DEFAULT 0,\n          walk_forward_validated INTEGER NOT NULL DEFAULT 0,
+          walk_forward_min_accuracy REAL NOT NULL DEFAULT 0,
+          holdout_min_fold_accuracy REAL NOT NULL DEFAULT 0,
+          walk_forward_validated INTEGER NOT NULL DEFAULT 0,
           costs_validated INTEGER NOT NULL DEFAULT 0,
           qualification_reason TEXT NOT NULL DEFAULT 'Not validated'
         );
@@ -41,7 +43,9 @@ def init_db():
           "out_of_sample_profit_factor":"REAL NOT NULL DEFAULT 0",
           "out_of_sample_expectancy":"REAL NOT NULL DEFAULT 0",
           "out_of_sample_max_drawdown":"REAL NOT NULL DEFAULT 0",
-          "walk_forward_min_accuracy":"REAL NOT NULL DEFAULT 0",\n          "holdout_min_fold_accuracy":"REAL NOT NULL DEFAULT 0",\n          "walk_forward_validated":"INTEGER NOT NULL DEFAULT 0",
+          "walk_forward_min_accuracy":"REAL NOT NULL DEFAULT 0",
+          "holdout_min_fold_accuracy":"REAL NOT NULL DEFAULT 0",
+          "walk_forward_validated":"INTEGER NOT NULL DEFAULT 0",
           "costs_validated":"INTEGER NOT NULL DEFAULT 0",
           "qualification_reason":"TEXT NOT NULL DEFAULT 'Not validated'"
         }
@@ -61,11 +65,11 @@ def save_strategy(row: dict):
         (id,symbol,timeframe,direction,feature,operator,threshold,historical_accuracy,
          historical_trades,profit_factor,expectancy,max_drawdown,status,rule_json,
          out_of_sample_accuracy,out_of_sample_trades,out_of_sample_profit_factor,
-         out_of_sample_expectancy,out_of_sample_max_drawdown,walk_forward_min_accuracy,holdout_min_fold_accuracy,walk_forward_validated,costs_validated,qualification_reason)
+         out_of_sample_expectancy,out_of_sample_max_drawdown,holdout_min_fold_accuracy,walk_forward_validated,costs_validated,qualification_reason)
         VALUES (:id,:symbol,:timeframe,:direction,:feature,:operator,:threshold,
          :historical_accuracy,:historical_trades,:profit_factor,:expectancy,:max_drawdown,
          :status,:rule_json,:out_of_sample_accuracy,:out_of_sample_trades,
-         :out_of_sample_profit_factor,:out_of_sample_expectancy, :out_of_sample_max_drawdown,:walk_forward_min_accuracy,:holdout_min_fold_accuracy,:walk_forward_validated,
+         :out_of_sample_profit_factor,:out_of_sample_expectancy, :out_of_sample_max_drawdown,:holdout_min_fold_accuracy,:walk_forward_validated,
          :costs_validated,:qualification_reason)""", {**row,"costs_validated":int(row.get("costs_validated",False))})
 
 def get_strategies():
